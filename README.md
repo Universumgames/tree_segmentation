@@ -40,7 +40,7 @@ TREE_SEGMENTATION_SUBMISSION/
 │       ├── derived/
 │       │   └── ndvi/
 │       │
-│       ├── patches_5728_5770/
+│       ├── patches_5728_5770.zip
 │       │   ├── train/
 │       │   │   ├── rgb/
 │       │   │   ├── ndvi/
@@ -156,7 +156,42 @@ The prepared validation dataset and the included prediction masks allow the quan
 
 # Quick Start
 
-## 4. Reproduce the Submitted Quantitative Evaluation
+## 4. Extract the Prepared Patch Dataset
+
+The exact prepared training and validation dataset is provided as a Git LFS archive:
+
+```text
+data/multichannel_tcd/patches_5728_5770.zip
+```
+
+Before running training, validation prediction, or evaluation, extract the archive from the repository root:
+
+```powershell
+Expand-Archive `
+  -Path data/multichannel_tcd/patches_5728_5770.zip `
+  -DestinationPath data/multichannel_tcd `
+  -Force
+```
+
+The resulting structure must be:
+
+```text
+data/multichannel_tcd/patches_5728_5770/
+├── train/
+│   ├── rgb/
+│   ├── ndvi/
+│   ├── ndom/
+│   └── masks/
+└── val/
+    ├── rgb/
+    ├── ndvi/
+    ├── ndom/
+    └── masks/
+```
+
+The extracted directory is excluded from Git because the archive contains the exact submitted dataset.
+
+## 5. Reproduce the Submitted Quantitative Evaluation
 
 The final validation data are located in:
 
@@ -214,7 +249,7 @@ outputs/head_to_head/evaluation_head_to_head.csv
 
 ---
 
-## 5. Regenerate Validation Predictions for M5
+## 6. Regenerate Validation Predictions for M5
 
 Run:
 
@@ -236,7 +271,7 @@ outputs/head_to_head/m5_unet_efficientnet_b3_imagenet_clean/val_predictions/
 
 ---
 
-## 6. Regenerate Validation Predictions for S2
+## 7. Regenerate Validation Predictions for S2
 
 Run:
 
@@ -266,7 +301,7 @@ python src/evaluate_head_to_head.py
 
 # Full-Tile Inference
 
-## 7. General Full-Tile Prediction Workflow
+## 8. General Full-Tile Prediction Workflow
 
 The script:
 
@@ -319,7 +354,7 @@ The prediction image contains the binary tree mask. The overlay image visualizes
 
 ---
 
-## 8. M5 Full-Tile Prediction
+## 9. M5 Full-Tile Prediction
 
 For M5, use:
 
@@ -355,7 +390,7 @@ python src/predict_full_tile_multichannel.py
 
 ---
 
-## 9. S2 Full-Tile Prediction
+## 10. S2 Full-Tile Prediction
 
 For S2, change the checkpoint path to:
 
@@ -407,7 +442,7 @@ No further change to the inference logic is required.
 
 # Training
 
-## 10. Train M5
+## 11. Train M5
 
 The M5 training script is:
 
@@ -454,7 +489,7 @@ An internet connection may be required during the first training run because the
 
 ---
 
-## 11. Train S2
+## 12. Train S2
 
 The S2 training script is:
 
@@ -508,7 +543,7 @@ They are included to document the data-preparation workflow.
 
 ---
 
-## 12. NDVI Preparation
+## 13. NDVI Preparation
 
 The NDVI rasters used in the final experiments were created in QGIS from the red and near-infrared bands of the NRW RGBI orthophotos.
 
@@ -530,7 +565,7 @@ For new source tiles, NDVI must be created and exported on the same spatial grid
 
 ---
 
-## 13. Binary Mask Generation
+## 14. Binary Mask Generation
 
 The tree polygons were manually annotated in QGIS and rasterized to GeoTIFF masks.
 
@@ -574,7 +609,7 @@ The georeferencing metadata are preserved.
 
 ---
 
-## 14. Training Patch Generation
+## 15. Training Patch Generation
 
 The script:
 
@@ -653,7 +688,7 @@ data/multichannel_tcd/patches_5728_5770/
 
 # Final Models and Reported Results
 
-## 15. Final Model Checkpoints
+## 16. Final Model Checkpoints
 
 The submitted final checkpoints are:
 
@@ -676,7 +711,7 @@ SegFormer with MiT-B3 encoder
 
 ---
 
-## 16. Reported Global Metrics
+## 17. Reported Global Metrics
 
 | Metric | S2 SegFormer MiT-B3 | M5 U-Net EfficientNet-B3 |
 |---|---:|---:|
@@ -693,7 +728,7 @@ S2 achieved the strongest overall segmentation performance and the highest recal
 
 ---
 
-## 17. Reproducibility Notes
+## 18. Reproducibility Notes
 
 - The submitted `patches_5728_5770` directory contains the exact prepared training and validation data used for the final experiments.
 
