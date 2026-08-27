@@ -9,7 +9,7 @@ from tile_processor.models import RenderMode, Tile, TileAssets
 
 def ensure_tile_assets(tile: Tile, paths: PipelinePaths, modes: tuple[RenderMode, ...]) -> TileAssets:
     dop_file = ensure_dop(tile, paths)
-    lidar_file = ensure_lidar(tile, paths) if RenderMode.RGB_LIDAR or RenderMode.DL_ONLY in modes else None
+    lidar_file = ensure_lidar(tile, paths) if RenderMode.RGB_LIDAR in modes or RenderMode.DL_ONLY in modes else None
     return TileAssets(tile=tile, dop_file=dop_file, lidar_file=lidar_file)
 
 

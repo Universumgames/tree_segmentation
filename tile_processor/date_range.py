@@ -1,8 +1,10 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 
+from tile_processor.config import PipelinePaths
+
 # Load CSV
-df = pd.read_csv("../data/dop_nw.csv", skiprows=5, delimiter=';')
+df = pd.read_csv(PipelinePaths().dop_metadata_csv, skiprows=5, delimiter=';')
 
 # Convert "Aktualitaet" column to datetime
 df["Aktualitaet"] = pd.to_datetime(df["Aktualitaet"], format="%Y-%m-%d")

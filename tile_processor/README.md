@@ -20,6 +20,7 @@ masks that informed that later, QGIS-based workflow.
 - [Directory / path configuration](#directory--path-configuration)
 - [CLI usage](#cli-usage)
 - [Tile selector web app](#tile-selector-web-app)
+- [Capture-date timeline (`date_range.py`)](#capture-date-timeline-date_rangepy)
 - [Vegetation / tree masking (`tree_segmentation/`)](#vegetation--tree-masking-tree_segmentation)
 - [Other scratch / experimental scripts](#other-scratch--experimental-scripts)
 - [Known limitations](#known-limitations)
@@ -32,10 +33,8 @@ tile_processor/
 ├── config.py                  # Paths + processing config, source URLs
 ├── models.py                  # Tile / TileMetadata / RenderMode dataclasses & enum
 ├── pipeline.py                # Orchestrates select -> download -> render -> patch
-├── coordinateTransformer.py   # EPSG:25832 <-> EPSG:4326 helpers (pyproj)
-├── color_helper.py            # HSL -> HSV conversion helper
 ├── augmentation.py            # Standalone CLI: offline raster augmentation of .jp2 files
-├── date_range.py              # Scratch script: plots tile capture-date distribution
+├── date_range.py              # Plots a day-of-year timeline of tile capture dates
 │
 ├── loading/
 │   ├── metadata.py            # Parses the DOP metadata CSV into Tile objects, tile selection/filtering
@@ -49,8 +48,6 @@ tile_processor/
 │   ├── image_ops.py            # Percentile stretch to uint8, saturation adjustment, image writing
 │   ├── laz_loader.py           # Rasterizes a LAZ point cloud into a normalized height image
 │   ├── laz_grid.py             # Resizes a rasterized height grid to a target image size
-│   ├── jp2_loader.py           # Standalone JP2Image class (RGB/IR split, CSV + .j2w metadata)
-│   ├── load_dusseldorf_examples.py  # Thin wrapper: also just calls cli.main()
 │   └── experiments/             # Ad hoc, GUI-based exploration scripts (see below)
 │
 ├── tile_selector/
@@ -146,10 +143,9 @@ The main entry point is `tile_processor/cli.py`, run as a module from the reposi
 python -m tile_processor.cli --mode full --limit 5 --city düsseldorf
 ```
 
-(`loading/dl_lidar.py` and `processing/load_dusseldorf_examples.py` are alternate, path-adjusting
-wrapper scripts that just call the same `cli.main()` — run either as
-`python tile_processor/loading/dl_lidar.py ...` if you prefer invoking a file directly instead of
-`-m`.)
+(`loading/dl_lidar.py` is an alternate, path-adjusting wrapper script that just calls the same
+`cli.main()` — run it as `python tile_processor/loading/dl_lidar.py ...` if you prefer invoking a
+file directly instead of `-m`.)
 
 ### Arguments
 
@@ -202,10 +198,9 @@ python -m tile_processor.cli --mode rgblidar --city düsseldorf --limit 10 --no-
    `patch_size × patch_size` chunks (zero-padded at the right/bottom edge), written under
    `output/patches/<mode>/`.
 
-> **Note on LiDAR downloads:** `ensure_tile_assets` currently evaluates
-> `RenderMode.RGB_LIDAR or RenderMode.DL_ONLY in modes`, which — because `RenderMode.RGB_LIDAR` is
-> always truthy — means the LiDAR file is fetched for *every* mode, not only `rgblidar`/`dl_only`.
-> In practice this just means every processed tile also downloads its `.laz` file.
+> **Note on LiDAR downloads:** `ensure_tile_assets` only fetches the `.laz` file when the
+> requested render modes actually include `rgblidar` or `dl_only`; other modes (`rgb`,
+> `infrarot`, `rgbi`) skip the LiDAR download entirely.
 
 ## Tile selector web app
 
@@ -236,6 +231,24 @@ What you can do in the UI:
 - **Download tiles** posts the last-selected tile IDs to `/download`, which runs the pipeline in
   `dl_only` mode (limit 100) to fetch the raw `.jp2`/`.laz` files for those tiles without
   rendering anything.
+
+## Capture-date timeline (`date_range.py`)
+
+`date_range.py` reads the DOP metadata CSV (via the same `PipelinePaths().dop_metadata_csv` used
+by the CLI and the tile selector) and plots a bar chart of tile capture dates collapsed onto a
+single calendar year — i.e. how many tiles were photographed on each day-of-year, across all
+years in the dataset. It's useful for spotting seasonal bias in the source imagery (e.g. whether
+most flights happened in leaf-off winter months vs. leaf-on summer months), which matters for
+vegetation/tree detection since canopy appearance varies a lot by season.
+
+Run it from the repository root:
+
+```bash
+python -m tile_processor.date_range
+```
+
+It opens a Matplotlib window with the bar chart (`plt.show()`); there's no CLI output or saved
+file, so this needs a display and does not run headless.
 
 ## Vegetation / tree masking (`tree_segmentation/`)
 
@@ -270,12 +283,6 @@ require a GUI display, and often hardcode a relative path to a sample file under
   `.jp2` file.
 - `processing/experiments/laz_test.py` — LiDAR rasterization experiment that also tries FFT-based
   directional artifact removal on the height raster.
-- `processing/jp2_loader.py` — a self-contained `JP2Image` class (load, normalize, colormap IR,
-  read metadata from the CSV or a `.j2w` world file) with its own `if __name__ == "__main__"`
-  demo; superseded by `processing/renderers.py` for the actual pipeline.
-- `date_range.py` — a top-level script (not a function) that plots the day-of-year distribution
-  of tile capture dates from the metadata CSV; expects to be run from a subdirectory with the CSV
-  at `../data/dop_nw.csv`.
 - `augmentation.py` — a **separate, standalone CLI** (own `argparse`, own `main()`) for offline
   data augmentation of already-downloaded `.jp2` files, independent of the tile pipeline:
 
@@ -289,17 +296,9 @@ require a GUI display, and often hardcode a relative path to a sample file under
   the geotransform updated to stay correct for flips/downsampling (rotations by 90°/270° drop
   georeferencing since the result is no longer axis-aligned in the original CRS).
 
-- `coordinateTransformer.py` — small `pyproj`-based helpers to convert between the German
-  coordinate system (EPSG:25832, used throughout the metadata CSV) and geographic coordinates
-  (EPSG:4326). `transformHeightFromGermanToHNN` is an unimplemented stub that always returns `-1`.
-- `color_helper.py` — a single free-standing `hsl_to_hsv` conversion helper, not currently called
-  from elsewhere in this package.
-
 ## Known limitations
 
 - No automated tests; the interactive/GUI scripts must be verified by eye.
-- `ensure_tile_assets` downloads the LiDAR file for every mode, not just the ones that use it
-  (see the pipeline note above).
 - Everything assumes the NRW/Geobasis coordinate reference system (EPSG:25832) and tile-naming
   scheme (`dop10rgbi_32_<east>_<north>_1_nw_<year>`); it will not work against other regions'
   open geodata portals without changes to `config.py` and `loading/metadata.py`.
