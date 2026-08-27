@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Tile Selector</title>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet-draw/dist/leaflet.draw.css"/>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial;
+        }
+
+        #map {
+            height: 80vh;
+        }
+
+        #results {
+            padding: 20px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 250px;
+        }
+    </style>
+</head>
+<body>
+
+<button id="locate-btn" style="position:absolute; z-index:1000; top:10px; left:10px;">
+    📍 Locate me
+</button>
+
+<div id="map"></div>
+
+<div id="results">
+    <button id="download">Download tiles</button>
+    <h2>Selected Tiles</h2>
+    <textarea id="output" disabled></textarea>
+    <h2>Tile download command snippet</h2>
+    <textarea id="outputCMD" disabled></textarea>
+</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-draw/dist/leaflet.draw.js"></script>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+
+</body>
+</html>
