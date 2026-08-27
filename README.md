@@ -34,13 +34,13 @@ TREE_SEGMENTATION_SUBMISSION/
 ├── data/
 │   └── multichannel_tcd/
 │       ├── annotations/
-│       │   ├── masks/
-│       │   └── polygons/
+│       │   ├── masks/                 # rasterized binary tree/non-tree masks
+│       │   └── polygons/              # original QGIS vector annotations
 │       │
 │       ├── derived/
-│       │   └── ndvi/
+│       │   └── ndvi/                  # NDVI GeoTIFFs computed from DOP red/NIR bands (§13)
 │       │
-│       ├── patches_5728_5770.zip
+│       ├── patches_5728_5770.zip      # Git LFS archive of the exact prepared train/val patch set
 │       │   ├── train/
 │       │   │   ├── rgb/
 │       │   │   ├── ndvi/
@@ -53,15 +53,15 @@ TREE_SEGMENTATION_SUBMISSION/
 │       │       └── masks/
 │       │
 │       └── raw/
-│           ├── dop/
-│           └── ndom/
+│           ├── dop/                   # source RGBI orthophoto tiles (.jp2)
+│           └── ndom/                  # source LiDAR-derived normalized DOM tiles (.tif)
 │
 ├── models/
-│   ├── m5_unet_best.pth
-│   └── s2_segformer_best.pth
+│   ├── m5_unet_best.pth               # final M5 checkpoint: U-Net, EfficientNet-B3 encoder
+│   └── s2_segformer_best.pth          # final S2 checkpoint: SegFormer, MiT-B3 encoder
 │
 ├── outputs/
-│   └── head_to_head/
+│   └── head_to_head/                  # per-model validation predictions + evaluation_head_to_head.csv
 │       ├── m4_unet_resnet34_imagenet_clean/
 │       │   └── val_predictions/
 │       ├── m5_unet_efficientnet_b3_imagenet_clean/
@@ -71,15 +71,52 @@ TREE_SEGMENTATION_SUBMISSION/
 │       └── s2_segformer_mit_b3_imagenet_clean/
 │           └── val_predictions/
 │
-└── src/
-    ├── binarize_mask.py
-    ├── create_training_patches_multichannel.py
-    ├── evaluate_head_to_head.py
-    ├── predict_full_tile_multichannel.py
-    ├── predict_val_multichannel_arch.py
-    ├── train_segformer_multichannel.py
-    └── train_unet_multichannel_m5.py
+├── src/                                            # training, inference & evaluation code (§1.1)
+│   ├── binarize_mask.py                            # rasterized mask -> binary uint8 GeoTIFF (§14)
+│   ├── create_training_patches_multichannel.py     # cuts aligned RGB/NDVI/nDOM/mask patches (§15)
+│   ├── train_unet_multichannel.py                  # trains M5: U-Net, EfficientNet-B3 (§11)
+│   ├── train_segformer_multichannel.py             # trains S2: SegFormer, MiT-B3 (§12)
+│   ├── predict_val_multichannel_arch.py            # CLI: run a checkpoint over the val patch set (§6, §7)
+│   ├── predict_full_tile_multichannel.py           # sliding-window inference on a full tile (§8-10)
+│   └── evaluate_head_to_head.py                    # scores all models' val predictions vs. ground truth (§5)
+│
+└── tile_processor/                    # upstream data-acquisition/exploration toolkit (§1.2)
+    ├── cli.py                         # main entry point: python -m tile_processor.cli
+    ├── config.py                      # paths + processing config, source URLs
+    ├── loading/                       # tile metadata parsing & DOP/LiDAR download
+    ├── processing/                    # rendering, patching, LiDAR rasterization
+    ├── tile_selector/                 # Flask map UI for picking tiles to download
+    └── tree_segmentation/             # exploratory HSV/LiDAR vegetation-masking scripts
 ```
+
+### 1.1 `src/` — Training, Inference, and Evaluation
+
+This is the code that actually produces the submitted models and results (purposes above). Every
+script is a plain, sequential program with a small "config-box" of hardcoded paths/hyperparameters
+near the top (rather than a CLI) — edit those constants before running, unless a script exposes
+`argparse` flags instead, as `predict_val_multichannel_arch.py` does (`--arch`, `--encoder`,
+`--model`, `--base`, `--out`, `--threshold`).
+
+All five channels (RGB, NDVI, nDOM) and the training/inference/evaluation logic assume the
+prepared `data/multichannel_tcd/patches_5728_5770/` dataset layout described in the rest of this
+README.
+
+### 1.2 `tile_processor/` — Data Acquisition & Exploration Toolkit
+
+`tile_processor` is a separate, upstream toolkit that sits *before* `src/` in the overall
+workflow. It downloads DOP orthophoto and LiDAR tiles from the Geobasis NRW open data portal,
+renders/patches preview imagery, provides a small Flask map UI for picking tiles, and contains
+the exploratory HSV/LiDAR vegetation-masking scripts that were used to prototype tree masking
+before the project settled on the QGIS-based NDVI + nDOM workflow that actually produced
+`data/multichannel_tcd/`.
+
+It is **not** required to reproduce the submitted evaluation or retrain M5/S2 — the prepared
+patch dataset and checkpoints already cover that. It's included to document how the raw source
+imagery was explored and staged.
+
+Full documentation — CLI usage, configuration, the tile-selector web app, and the masking
+experiments — lives in **[`tile_processor/README.md`](tile_processor/README.md)**; consult it
+directly before working with this directory.
 
 ---
 
@@ -447,7 +484,7 @@ No further change to the inference logic is required.
 The M5 training script is:
 
 ```text
-src/train_unet_multichannel_m5.py
+src/train_unet_multichannel.py
 ```
 
 It uses:
@@ -473,7 +510,7 @@ VAL_BASE = Path("data/multichannel_tcd/patches_5728_5770/val")
 Run:
 
 ```powershell
-python src/train_unet_multichannel_m5.py
+python src/train_unet_multichannel.py
 ```
 
 The script writes:
